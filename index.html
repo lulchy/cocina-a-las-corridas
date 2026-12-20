@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>¡Cocina a las Corridas!</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#18212b;color:#fff;font-family:system-ui,Arial;text-align:center}header{padding:12px;background:#263747}h1{font-size:clamp(22px,5vw,36px);margin:4px}#hud{display:flex;justify-content:center;gap:20px;font-size:18px;padding:8px}canvas{display:block;width:min(96vw,900px);height:auto;margin:0 auto;background:#e8d8b6;border:5px solid #fff;border-radius:12px;touch-action:none}#msg{min-height:28px;font-weight:bold;padding:6px}.controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px}.controls button,button{font-size:18px;padding:12px 17px;border:0;border-radius:10px;background:#f5b942;color:#241b0c;font-weight:bold}.pad{display:grid;grid-template-columns:repeat(3,58px);gap:5px;justify-content:center}.pad button{padding:12px 0}.help{font-size:14px;color:#d4e0e8;padding:4px}
+</style>
+</head>
+<body>
+<header><h1>🍔 ¡Cocina a las Corridas!</h1><div>¡Prepará hamburguesas antes de que se termine el tiempo!</div></header>
+<div id="hud"><span>⏱️ <b id="time">90</b>s</span><span>⭐ Puntos: <b id="score">0</b></span><span>🍔 <b id="orders">0</b> entregadas</span></div>
+<canvas id="game" width="900" height="560"></canvas>
+<div id="msg">Movete con WASD o flechas. Acercate a una estación y pulsá E.</div>
+<div class="controls"><div class="pad"><span></span><button data-m="up">▲</button><span></span><button data-m="left">◀</button><button data-m="down">▼</button><button data-m="right">▶</button></div><button id="act">E · Acción</button><button id="restart">↻ Reiniciar</button></div>
+<div class="help">También podés usar el joystick y los botones de un mando compatible.</div>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d'),$=id=>document.getElementById(id);
+const stations=[{x:130,y:130,n:'PAN',col:'#d89a43',item:'pan'},{x:350,y:130,n:'CARNE',col:'#b85b48',item:'carne'},{x:570,y:130,n:'LECHUGA',col:'#69a84e',item:'lechuga'},{x:770,y:130,n:'QUESO',col:'#f2cc45',item:'queso'},{x:350,y:400,n:'PLANCHA',col:'#697784',item:'cocinar'},{x:700,y:400,n:'ENTREGA',col:'#e2a83d',item:'entregar'}];
+let p={x:450,y:285},held={},inv=[],cooked=false,score=0,orders=0,time=90,over=false,last=0;
+function reset(){p={x:450,y:285};inv=[];cooked=false;score=0;orders=0;time=90;over=false;last=performance.now();$('msg').textContent='¡A cocinar!';update();requestAnimationFrame(loop)}
+function update(){$('score').textContent=score;$('orders').textContent=orders;$('time').textContent=Math.ceil(time)}
+function say(t){$('msg').textContent=t}
+function action(){if(over)return;let s=stations.reduce((a,b)=>Math.hypot(p.x-b.x,p.y-b.y)<Math.hypot(p.x-a.x,p.y-a.y)?b:a);if(Math.hypot(p.x-s.x,p.y-s.y)>85){say('Acercate a una estación para usarla.');return}
+if(['pan','carne','lechuga','queso'].includes(s.item)){if(inv.includes(s.item)){say('¡Ya tenés '+s.item+'!');return}inv.push(s.item);say('Agarraste: '+s.item+'.');}
+else if(s.item==='cocinar'){if(!inv.includes('carne')){say('Primero necesitás agarrar carne.');return}cooked=true;say('¡Carne cocinada!');}
+else{if(!inv.includes('pan')||!inv.includes('carne')||!inv.includes('lechuga')||!inv.includes('queso')||!cooked){say('Falta algún ingrediente o cocinar la carne.');return}score+=100;orders++;inv=[];cooked=false;say('¡Hamburguesa entregada! +100 puntos.');}
+update()}
+function draw(){ctx.clearRect(0,0,900,560);ctx.fillStyle='#d9c49c';ctx.fillRect(0,0,900,560);ctx.strokeStyle='#c2aa7d';ctx.lineWidth=2;for(let x=0;x<900;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,560);ctx.stroke()}for(let y=0;y<560;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(900,y);ctx.stroke()}
+stations.forEach(s=>{ctx.fillStyle=s.col;ctx.fillRect(s.x-70,s.y-42,140,84);ctx.strokeStyle='#493b2b';ctx.lineWidth=4;ctx.strokeRect(s.x-70,s.y-42,140,84);ctx.fillStyle='#241b12';ctx.font='bold 19px system-ui';ctx.textAlign='center';ctx.fillText(s.n,s.x,s.y+7)});
+ctx.fillStyle='#34495e';ctx.beginPath();ctx.arc(p.x,p.y,20,0,Math.PI*2);ctx.fill();ctx.fillStyle='white';ctx.font='bold 13px system-ui';ctx.fillText('VOS',p.x,p.y+5);
+ctx.fillStyle='#222';ctx.font='16px system-ui';ctx.textAlign='left';ctx.fillText('Inventario: '+(inv.join(', ')||'vacío')+(cooked?' · carne cocida':''),18,535)}
+function loop(now){if(over)return;let dt=Math.min((now-last)/1000,.05);last=now;time-=dt;if(time<=0){time=0;over=true;say('¡Se terminó el tiempo! Puntaje final: '+score+' · Tocá Reiniciar para otra partida.');update();draw();return}
+let dx=(held.right?1:0)-(held.left?1:0),dy=(held.down?1:0)-(held.up?1:0);if(dx||dy){let l=Math.hypot(dx,dy);p.x=Math.max(25,Math.min(875,p.x+dx/l*210*dt));p.y=Math.max(25,Math.min(510,p.y+dy/l*210*dt))}
+const pads=navigator.getGamepads?.();if(pads&&pads[0]){let g=pads[0],x=g.axes[0]||0,y=g.axes[1]||0;if(Math.abs(x)>.2)p.x=Math.max(25,Math.min(875,p.x+x*210*dt));if(Math.abs(y)>.2)p.y=Math.max(25,Math.min(510,p.y+y*210*dt));if(g.buttons[0]?.pressed&&!gp){action();gp=true}if(!g.buttons[0]?.pressed)gp=false}
+update();draw();requestAnimationFrame(loop)}
+let gp=false;addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(k==='w'||k==='arrowup')held.up=true;if(k==='s'||k==='arrowdown')held.down=true;if(k==='a'||k==='arrowleft')held.left=true;if(k==='d'||k==='arrowright')held.right=true;if(k==='e'||k==='enter')action()});addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='w'||k==='arrowup')held.up=false;if(k==='s'||k==='arrowdown')held.down=false;if(k==='a'||k==='arrowleft')held.left=false;if(k==='d'||k==='arrowright')held.right=false});
+document.querySelectorAll('[data-m]').forEach(b=>{let m=b.dataset.m;b.addEventListener('pointerdown',e=>{e.preventDefault();held[m]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>held[m]=false))});$('act').onclick=action;$('restart').onclick=reset;reset();
+</script></body></html>
